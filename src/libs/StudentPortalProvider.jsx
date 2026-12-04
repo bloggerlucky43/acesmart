@@ -54,6 +54,14 @@ export const StudentPortalProvider = ({ children }) => {
     [selectedPeriod],
   );
 
+  const updateResultCheckerFee = useCallback((studentId, feeAmount) => {
+    if (!Number.isFinite(feeAmount)) return;
+    setActiveData((prev) => {
+      if (prev?.student?.id !== studentId || !prev.institution || prev.institution.resultCheckerFee === feeAmount) return prev;
+      return { ...prev, institution: { ...prev.institution, resultCheckerFee: feeAmount } };
+    });
+  }, []);
+
   const checkUnlockStatus = useCallback(
     async (studentId, period) => {
       if (!studentId) return false;
@@ -65,6 +73,7 @@ export const StudentPortalProvider = ({ children }) => {
         );
         if (activeStudentIdRef.current !== studentId || sessionVersionRef.current !== sessionVersion) return false;
         const unlocked = Boolean(tokenRes.success && tokenRes.isUnlocked);
+        if (tokenRes.success) updateResultCheckerFee(studentId, tokenRes.feeAmount);
         setIsUnlocked(unlocked);
         return unlocked;
       } catch {
@@ -72,7 +81,7 @@ export const StudentPortalProvider = ({ children }) => {
         return false;
       }
     },
-    [periodParams],
+    [periodParams, updateResultCheckerFee],
   );
 
   const loadAcademicTerms = useCallback(async (studentId) => {
@@ -148,6 +157,7 @@ export const StudentPortalProvider = ({ children }) => {
           activeStudentIdRef.current = res.data.student?.id;
         }
         setActiveData(res.data);
+        setIsUnlocked(false);
         setReportCardData(null);
         setApprovalPending(false);
         localStorage.setItem(STUDENT_CODE_KEY, trimmedCode);
@@ -231,10 +241,12 @@ export const StudentPortalProvider = ({ children }) => {
   const loadReportCard = useCallback(
     async (period) => {
       const studentId = activeData?.student?.id;
-      if (!studentId) return { ok: false, paywall: true };
+      const sessionVersion = sessionVersionRef.current;
+      if (!studentId) return { ok: false };
 
       try {
         const res = await getStudentReportCardApi(studentId, periodParams(period));
+        if (sessionVersionRef.current !== sessionVersion) return { ok: false };
         if (res.success) {
           setReportCardData(res.data);
           setApprovalPending(false);
@@ -242,9 +254,13 @@ export const StudentPortalProvider = ({ children }) => {
         }
         return { ok: false };
       } catch (error) {
+        if (sessionVersionRef.current !== sessionVersion) return { ok: false };
         if (error.response?.status === 401) return { ok: false, reauthRequired: true };
         if (error.response?.data?.paywallRequired) {
+          updateResultCheckerFee(studentId, error.response.data.feeAmount);
           setIsUnlocked(false);
+          setReportCardData(null);
+          setApprovalPending(false);
           return { ok: false, paywall: true };
         }
         if (error.response?.data?.pendingApproval) {
@@ -261,7 +277,7 @@ export const StudentPortalProvider = ({ children }) => {
         return { ok: false };
       }
     },
-    [activeData?.student?.id, periodParams],
+    [activeData?.student?.id, periodParams, updateResultCheckerFee],
   );
 
   const student = activeData?.student || null;
@@ -275,7 +291,7 @@ export const StudentPortalProvider = ({ children }) => {
       institution,
       invoice,
       isAuthenticated: Boolean(activeData?.student),
-      isUnlocked,
+      isUnlocked: isUnlocked || institution?.resultCheckerFee === 0,
       loading,
       reportCardData,
       approvalPending,

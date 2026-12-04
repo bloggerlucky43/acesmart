@@ -9,5 +9,5 @@ export const isCurrentPortalSessionError = (error) => {
 };
 
 export const studentPortalHeaders = (url) => portalToken &&
-  /^\/(?:portal\/|sms-results\/report-card\/|feedback(?:\?|$))/.test(String(url || ""))
+  /^\/(?:portal\/|sms-results\/report-card\/|fees\/result-checker\/status\/|feedback(?:\?|$))/.test(String(url || ""))
   ? { "X-Student-Portal-Token": portalToken } : {};

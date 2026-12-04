@@ -6,12 +6,12 @@ import globals from "globals";
 import reactHooks from "eslint-plugin-react-hooks";
 import { isCurrentPortalSessionError, setStudentPortalToken, studentPortalHeaders } from "./studentPortalSession.js";
 
-test("portal token is scoped to portal, report, and feedback requests and cleared at logout", () => {
+test("portal token is scoped to portal, report, result status, and feedback requests and cleared at logout", () => {
   setStudentPortalToken("offline-token");
-  for (const path of ["/portal/student/a/performance", "/sms-results/report-card/a", "/feedback"]) {
+  for (const path of ["/portal/student/a/performance", "/sms-results/report-card/a", "/fees/result-checker/status/a?term=First+Term", "/feedback"]) {
     assert.deepEqual(studentPortalHeaders(path), { "X-Student-Portal-Token": "offline-token" });
   }
-  for (const path of ["/institution/staff", "/subjects", "/feedback/other", "https://other.test/portal/"]) {
+  for (const path of ["/institution/staff", "/subjects", "/feedback/other", "/fees/result-checker/pay", "https://other.test/portal/"]) {
     assert.deepEqual(studentPortalHeaders(path), {});
   }
   setStudentPortalToken("");

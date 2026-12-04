@@ -211,7 +211,7 @@ export default function SuperAdminInstitutions() {
       code: school.code || "",
       subdomain: school.subdomain || "",
       subscriptionPlan: school.subscriptionPlan || "Starter",
-      resultCheckerFee: school.resultCheckerFee || 500,
+      resultCheckerFee: school.resultCheckerFee ?? 500,
       currentTerm: school.currentTerm || "First Term",
       academicSession: school.academicSession || "2025/2026",
       email: school.email || "",
@@ -393,7 +393,7 @@ export default function SuperAdminInstitutions() {
                 </tr>
               ) : institutions.length ? (
                 institutions.map((inst) => {
-                  const cut = Math.round(Number(inst.resultCheckerFee || 500) * 0.10);
+                  const cut = Math.round(Number(inst.resultCheckerFee ?? 500) * 0.10);
                   return (
                     <tr
                       key={inst.id}
@@ -453,7 +453,7 @@ export default function SuperAdminInstitutions() {
                       {/* Result Checker Fee & 10% Cut */}
                       <td style={{ padding: "14px 16px", textAlign: "center" }}>
                         <Text fontSize="12px" fontWeight="800" color="white">
-                          ₦{(inst.resultCheckerFee || 500).toLocaleString()}
+                          ₦{(inst.resultCheckerFee ?? 500).toLocaleString()}
                         </Text>
                         <Text fontSize="10px" color="#F59E0B" fontWeight="700">
                           10% cut = ₦{cut}
@@ -642,6 +642,7 @@ export default function SuperAdminInstitutions() {
                 <Input
                   type="number"
                   value={editForm.resultCheckerFee}
+                  min={0}
                   onChange={(e) => setEditForm({ ...editForm, resultCheckerFee: e.target.value })}
                   bg="#1E293B"
                   border="1px solid #374151"

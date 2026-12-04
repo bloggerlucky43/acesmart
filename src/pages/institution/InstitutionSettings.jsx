@@ -239,7 +239,7 @@ export default function InstitutionSettings() {
             phone: d.phone || "",
             currentTerm: d.currentTerm || "First Term",
             academicSession: d.academicSession || "2025/2026",
-            resultCheckerFee: d.resultCheckerFee || 500,
+            resultCheckerFee: d.resultCheckerFee ?? 500,
             schoolStartTime: d.schoolStartTime || "",
             schoolClosingTime: d.schoolClosingTime || "",
             principalName: d.principalName || "",
@@ -1039,6 +1039,8 @@ export default function InstitutionSettings() {
                   <Input
                     type="number"
                     value={form.resultCheckerFee}
+                    min={0}
+                    required
                     onChange={(e) =>
                       setForm({ ...form, resultCheckerFee: e.target.value })
                     }
@@ -1048,8 +1050,8 @@ export default function InstitutionSettings() {
                     fontWeight="700"
                   />
                   <Text fontSize="11px" color="#64748B" mt={1}>
-                    Standard fee charged to parents/students before viewing
-                    official report cards (Default: ₦500).
+                    Set to ₦0 to make approved report cards free. A positive fee
+                    requires students or parents to pay for a token.
                   </Text>
                 </Box>
 

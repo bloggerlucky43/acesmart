@@ -105,6 +105,8 @@ const StudentOverview = () => {
 
   const balanceDue = Number(invoice?.balanceDue || 0);
   const isCleared = invoice?.status === "cleared" || balanceDue <= 0;
+  const tokenFee = institution?.resultCheckerFee ?? 500;
+  const reportAccess = tokenFee === 0 ? "No Token Required" : isUnlocked ? "Unlocked" : "Token Required";
 
   return (
     <Box>
@@ -230,7 +232,7 @@ const StudentOverview = () => {
         <StatCard
           icon={FaFileInvoice}
           label="REPORT CARD"
-          value={isUnlocked ? "Unlocked" : "Token Required"}
+          value={reportAccess}
           tint={isUnlocked ? "#ECFDF5" : "#FEF3C7"}
           accent={isUnlocked ? "#065F46" : "#B45309"}
         />
@@ -377,7 +379,7 @@ const StudentOverview = () => {
               py={1}
               borderRadius="full"
             >
-              {isUnlocked ? "UNLOCKED" : "TOKEN REQUIRED"}
+              {reportAccess.toUpperCase()}
             </Badge>
           </Flex>
 
@@ -393,9 +395,9 @@ const StudentOverview = () => {
               scores, class position, and principal remarks.
             </Text>
             <Text fontSize="11px" color="#94A3B8" mt={2}>
-              Token Fee:{" "}
-              <strong>₦{institution?.resultCheckerFee || 500}</strong>{" "}
-              (One-time unlock per term)
+              {tokenFee === 0 ? "Free to view once approved by your school." : (
+                <>Token Fee: <strong>₦{tokenFee.toLocaleString()}</strong> (One-time unlock per term)</>
+              )}
             </Text>
           </Box>
 
@@ -411,7 +413,7 @@ const StudentOverview = () => {
             <Icon as={isUnlocked ? FaFileInvoice : FaLock} mr={2} boxSize={3.5} />
             {isUnlocked
               ? "View & Print Official Report Card"
-              : `Unlock Report Card (₦${institution?.resultCheckerFee || 500})`}
+              : `Unlock Report Card (₦${tokenFee.toLocaleString()})`}
           </Button>
         </Box>
       </Flex>

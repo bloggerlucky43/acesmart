@@ -61,7 +61,7 @@ export default function ResultCheckerModal({
 
   if (!isOpen) return null;
 
-  const baseFee = institution?.resultCheckerFee || 500;
+  const baseFee = institution?.resultCheckerFee ?? 500;
   const totalCharge = quote ? Number(quote.totalCharge || 0) : baseFee;
   const schoolName = institution?.name || "Institution";
   const schoolLogo = institution?.logoUrl;
@@ -292,7 +292,7 @@ export default function ResultCheckerModal({
               _hover={{ opacity: 0.95, transform: "translateY(-1px)" }}
               onClick={handlePay}
               loading={loading}
-              disabled={loadingQuote || !quote}
+              disabled={loadingQuote || Boolean(quoteError) || !quote}
               loadingText="Redirecting to Paystack..."
             >
               <Icon as={FaCreditCard} mr={2} boxSize={3.5} />

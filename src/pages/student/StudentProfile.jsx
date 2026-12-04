@@ -86,7 +86,7 @@ const StudentProfile = () => {
               fontWeight="700"
               fontSize="11px"
             >
-              {isUnlocked ? "RESULT UNLOCKED" : "RESULT LOCKED"}
+              {institution?.resultCheckerFee === 0 ? "NO TOKEN REQUIRED" : isUnlocked ? "RESULT UNLOCKED" : "RESULT LOCKED"}
             </Badge>
           </Flex>
 

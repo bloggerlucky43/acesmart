@@ -35,6 +35,7 @@ const StudentResults = () => {
     isUnlocked,
     reportCardData,
     approvalPending,
+    selectedPeriod,
     loadReportCard,
     checkUnlockStatus,
   } = useStudentPortal();
@@ -43,27 +44,24 @@ const StudentResults = () => {
   const [fetching, setFetching] = useState(false);
   const autoLoadedRef = useRef(false);
 
-  const tokenFee = institution?.resultCheckerFee || 500;
+  const tokenFee = institution?.resultCheckerFee ?? 500;
+  const term = selectedPeriod?.term ?? institution?.currentTerm;
+  const session = selectedPeriod?.session ?? institution?.academicSession;
 
   const handleView = useCallback(async () => {
     setFetching(true);
-    const result = await loadReportCard();
+    await loadReportCard();
     setFetching(false);
-    if (result?.paywall) setModalOpen(true);
   }, [loadReportCard]);
 
   useEffect(() => {
-    if (isUnlocked && !autoLoadedRef.current) {
+    if (!isUnlocked) {
+      autoLoadedRef.current = false;
+    } else if (!autoLoadedRef.current) {
       autoLoadedRef.current = true;
-      handleView();
+      void handleView();
     }
   }, [isUnlocked, handleView]);
-
-  const handleUnlockSuccess = async () => {
-    autoLoadedRef.current = true;
-    await checkUnlockStatus(student?.id);
-    handleView();
-  };
 
   return (
     <Box>
@@ -81,7 +79,7 @@ const StudentResults = () => {
             fontWeight="800"
             fontSize="11px"
           >
-            {isUnlocked ? "UNLOCKED" : "TOKEN REQUIRED"}
+            {tokenFee === 0 ? "NO TOKEN REQUIRED" : isUnlocked ? "UNLOCKED" : "TOKEN REQUIRED"}
           </Badge>
         }
       />
@@ -115,10 +113,7 @@ const StudentResults = () => {
               <strong>₦{tokenFee.toLocaleString()}</strong> unlocks the full
               terminal report card for{" "}
               <strong>
-                {institution?.currentTerm || "this term"}{" "}
-                {institution?.academicSession
-                  ? `(${institution.academicSession})`
-                  : ""}
+                {term || "this term"}{session ? ` (${session})` : ""}
               </strong>
               . It stays unlocked for the rest of the term.
             </Text>
@@ -187,8 +182,8 @@ const StudentResults = () => {
               color="#64748B"
               lineHeight="1.6"
             >
-              Already paid for this term? Allow a minute for the payment to
-              reconcile, then refresh this page.
+              Already paid, or has your school changed the fee? Recheck access
+              to this term's report card.
             </Box>
 
             <Button
@@ -201,15 +196,18 @@ const StudentResults = () => {
               fontSize="13px"
               loading={fetching}
               onClick={async () => {
+                setFetching(true);
                 const unlocked = await checkUnlockStatus(student?.id);
                 if (unlocked) {
                   autoLoadedRef.current = true;
-                  handleView();
+                  await handleView();
+                } else {
+                  setFetching(false);
                 }
               }}
             >
               <Icon as={FaSyncAlt} mr={2} boxSize={3} />
-              I have paid — recheck my token
+              Recheck report card access
             </Button>
           </Box>
         </SimpleGrid>
@@ -219,10 +217,8 @@ const StudentResults = () => {
         <>
           <Flex justify="space-between" align="center" mb={4} wrap="wrap" gap={3}>
             <Text fontSize="13px" color="#64748B">
-              Term: <strong>{institution?.currentTerm || "—"}</strong>
-              {institution?.academicSession
-                ? ` • Session: ${institution.academicSession}`
-                : ""}
+              Term: <strong>{term || "—"}</strong>
+              {session ? ` • Session: ${session}` : ""}
             </Text>
             <Button
               size="sm"
@@ -270,9 +266,7 @@ const StudentResults = () => {
                 Awaiting the principal's approval
               </Text>
               <Text fontSize="13px" color="#64748B" mt={1} mb={5}>
-                Your {institution?.currentTerm || "term"} result has been submitted by your
-                teachers and is with the school for approval. It will appear here as soon as it is
-                approved and published.
+                Your report card will appear here once your school approves and publishes it.
               </Text>
               <Button
                 bg="#4338CA"
@@ -298,8 +292,7 @@ const StudentResults = () => {
                 No published result for this term yet
               </Text>
               <Text fontSize="13px" color="#64748B" mt={1} mb={5}>
-                Your token is active. The report card will appear here as soon
-                as your teachers publish the term scores.
+                The report card will appear here once your school publishes it.
               </Text>
               <Button
                 bg="#4338CA"
@@ -317,11 +310,12 @@ const StudentResults = () => {
       )}
 
       <ResultCheckerModal
-        isOpen={modalOpen}
+        isOpen={modalOpen && !isUnlocked && tokenFee > 0}
         onClose={() => setModalOpen(false)}
         student={student}
         institution={institution}
-        onSuccess={handleUnlockSuccess}
+        term={term}
+        session={session}
       />
     </Box>
   );
