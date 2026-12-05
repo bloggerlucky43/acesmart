@@ -4,7 +4,7 @@ import { verifyPaymentApi } from "../api-endpoint/sms/smsEndpoints";
  * Paystack redirect / return helpers.
  *
  * The browser callback is cosmetic: we only use it to trigger a server-side
- * verify poll. Success is decided by the server (webhook is source of truth).
+ * verify poll. Only server-side verification can confirm payment.
  */
 const PENDING_KEY = "ace_pending_payment_reference";
 const RETURN_KEY = "ace_payment_return_path";
@@ -12,7 +12,7 @@ const RETURN_KEY = "ace_payment_return_path";
 export function beginPaystackCheckout({ authorizationUrl, reference, returnPath }) {
   try {
     if (reference) sessionStorage.setItem(PENDING_KEY, reference);
-    sessionStorage.setItem(RETURN_KEY, returnPath || window.location.pathname);
+    sessionStorage.setItem(RETURN_KEY, returnPath || `${window.location.pathname}${window.location.search}`);
   } catch {
     // sessionStorage can be unavailable in strict privacy modes; the callback
     // query string still carries the reference.
@@ -31,7 +31,7 @@ export function getPendingReference() {
 export function getPaymentReturnPath() {
   try {
     const path = sessionStorage.getItem(RETURN_KEY);
-    return path && path.startsWith("/") ? path : "/";
+    return path && /^\/(?![/\\])/.test(path) ? path : "/";
   } catch {
     return "/";
   }

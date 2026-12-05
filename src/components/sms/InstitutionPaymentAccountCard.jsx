@@ -25,8 +25,8 @@ import { toaster } from "../ui/toaster";
 
 /**
  * Enables online payments for this institution by registering its settlement
- * bank account. The backend creates/updates the Paystack subaccount; once a
- * subaccount code exists, student/parent checkout becomes available.
+ * bank account. The backend creates/updates the Paystack subaccount and
+ * checks its status before allowing student or parent checkout.
  *
  * Bank codes come from Paystack's own bank list (proxied server-side).
  */
@@ -93,8 +93,10 @@ export default function InstitutionPaymentAccountCard() {
         setAccount(res.data);
         setAccountNumber("");
         toaster.create({
-          title: "Online payments enabled",
-          description: "Your settlement account was saved and verified with Paystack.",
+          title: "Settlement account saved",
+          description: res.data?.enabled
+            ? "Confirm the beneficiary shown below before accepting payments."
+            : "Check the subaccount in Paystack. Live checkout requires an active, verified account.",
           type: "success",
         });
       } else {
@@ -134,6 +136,7 @@ export default function InstitutionPaymentAccountCard() {
   };
 
   const enabled = Boolean(account?.enabled);
+  const configured = Boolean(account?.subaccountCode);
   const masked = account?.accountNumberMasked;
   const selectedBankName = banks.find((b) => b.code === bankCode)?.name;
 
@@ -154,7 +157,7 @@ export default function InstitutionPaymentAccountCard() {
           </Box>
         </Flex>
 
-        {!loading && (
+        {!loading && !loadError && (
           <Badge
             bg={enabled ? "#ECFDF5" : "#FEF3C7"}
             color={enabled ? "#065F46" : "#92400E"}
@@ -165,7 +168,8 @@ export default function InstitutionPaymentAccountCard() {
             fontSize="11px"
           >
             <Icon as={enabled ? FaCheckCircle : FaExclamationTriangle} mr={1} boxSize={2.5} />
-            {enabled ? "ONLINE PAYMENTS ENABLED" : "NOT ENABLED"}
+            {enabled ? (account.testMode ? "TEST PAYMENTS ONLY" : "ONLINE PAYMENTS ENABLED")
+              : configured ? (account.active ? "PAYSTACK VERIFICATION REQUIRED" : "INACTIVE") : "NOT CONFIGURED"}
           </Badge>
         )}
       </Flex>
@@ -183,12 +187,12 @@ export default function InstitutionPaymentAccountCard() {
         </Box>
       ) : (
         <>
-          {enabled && (
+          {configured && (
             <Box bg="#F8FAFC" border="1px solid #E2E8F0" borderRadius="xl" p={4} mb={5} fontSize="13px">
               <Flex justify="space-between" py={1}>
-                <Text color="#64748B">Account name</Text>
+                <Text color="#64748B">Paystack beneficiary</Text>
                 <Text fontWeight="700" color="#0F172A">
-                  {account?.businessName || "—"}
+                  {account?.beneficiaryName || "Not confirmed by Paystack"}
                 </Text>
               </Flex>
               <Flex justify="space-between" py={1}>
@@ -287,9 +291,8 @@ export default function InstitutionPaymentAccountCard() {
             <Flex align="flex-start" gap={2} mt={4} p={3} borderRadius="xl" bg="#EEF2FF" color="#3730A3" fontSize="11px">
               <Icon as={FaShieldAlt} boxSize={3.5} mt={0.5} flexShrink={0} />
               <Text lineHeight="1.6">
-                Saving creates or updates this school's Paystack subaccount and turns on parent
-                online payments. Each payment settles directly to this bank account; the platform's
-                service fee is applied per the institution's agreed terms.
+                Live checkout requires an active, verified Paystack subaccount. Check the beneficiary after
+                saving and confirm the actual payout in the Paystack dashboard.
               </Text>
             </Flex>
 
@@ -306,10 +309,10 @@ export default function InstitutionPaymentAccountCard() {
                 _hover={{ bg: "#047857" }}
               >
                 <Icon as={FaUniversity} mr={2} boxSize={3.5} />
-                {enabled ? "Update Settlement Account" : "Enable Online Payments"}
+                {configured ? "Update Settlement Account" : "Save Settlement Account"}
               </Button>
 
-              {enabled && (
+              {account?.active && (
                 <Button
                   variant="outline"
                   borderColor="#FCA5A5"

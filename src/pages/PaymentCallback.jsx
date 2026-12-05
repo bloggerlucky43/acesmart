@@ -15,16 +15,14 @@ export default function PaymentCallback() {
   const navigate = useNavigate();
   const [state, setState] = useState("verifying");
   const [detail, setDetail] = useState(null);
-  const startedRef = useRef(false);
+  const [returnPath] = useState(getPaymentReturnPath);
+  const [pendingReference] = useState(getPendingReference);
+  const reference = params.get("reference") || params.get("trxref") || pendingReference;
+  const verificationRef = useRef(null);
 
   useEffect(() => {
-    if (startedRef.current) return;
-    startedRef.current = true;
-
-    const reference =
-      params.get("reference") || params.get("trxref") || getPendingReference();
-
     let cancelled = false;
+    let redirectTimer;
 
     (async () => {
       if (!reference) {
@@ -32,11 +30,14 @@ export default function PaymentCallback() {
         return;
       }
 
-      const data = await pollPaymentStatus(reference, { attempts: 15, intervalMs: 2500 });
+      if (verificationRef.current?.reference !== reference) {
+        verificationRef.current = { reference, result: pollPaymentStatus(reference) };
+      }
+      const data = await verificationRef.current.result;
       if (cancelled) return;
 
       setDetail(data);
-      clearPendingPayment();
+      if (data && getPendingReference() === reference) clearPendingPayment();
 
       if (data?.status === "success") {
         setState("success");
@@ -45,16 +46,15 @@ export default function PaymentCallback() {
           description: "Your payment was verified successfully.",
           type: "success",
         });
-        const back = getPaymentReturnPath();
-        setTimeout(() => navigate(back, { replace: true }), 1600);
+        redirectTimer = setTimeout(() => navigate(returnPath, { replace: true }), 1600);
       } else {
         setState(data?.status || "pending");
         toaster.create({
-          title: "Payment not completed",
+          title: data ? "Payment not completed" : "Payment confirmation pending",
           description:
             data?.status === "failed"
               ? "Paystack reported this payment as failed."
-              : "We could not confirm this payment yet. Check your email or try again.",
+              : "Confirmation can take a moment. Do not pay again until you check the status.",
           type: "warning",
         });
       }
@@ -62,9 +62,9 @@ export default function PaymentCallback() {
 
     return () => {
       cancelled = true;
+      clearTimeout(redirectTimer);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [navigate, reference, returnPath]);
 
   const isSuccess = state === "success";
   const isFailure = state === "failed" || state === "abandoned" || state === "missing";
@@ -113,7 +113,9 @@ export default function PaymentCallback() {
             </Text>
             <Text fontSize="13px" color="#64748B">
               {isSuccess
-                ? "Your payment has been verified. Redirecting you back…"
+                ? returnPath.startsWith("/student/")
+                  ? "Your payment has been verified. Sign in again if prompted to view your updated portal."
+                  : "Your payment has been verified. Redirecting you back…"
                 : isFailure
                   ? "No charge was confirmed. You can retry the payment from the checkout page."
                   : "Paystack has not confirmed this payment yet. It may still complete shortly."}
@@ -129,7 +131,7 @@ export default function PaymentCallback() {
               color="white"
               borderRadius="xl"
               fontWeight="700"
-              onClick={() => navigate(getPaymentReturnPath(), { replace: true })}
+              onClick={() => navigate(returnPath, { replace: true })}
             >
               Return to portal
             </Button>

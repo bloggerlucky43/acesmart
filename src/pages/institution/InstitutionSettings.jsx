@@ -1051,7 +1051,8 @@ export default function InstitutionSettings() {
                   />
                   <Text fontSize="11px" color="#64748B" mt={1}>
                     Set to ₦0 to make approved report cards free. A positive fee
-                    requires students or parents to pay for a token.
+                    requires students or parents to pay for a token. Set up and verify the
+                    school's Paystack account under Online Payments &amp; Settlement before charging students.
                   </Text>
                 </Box>
 

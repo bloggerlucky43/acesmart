@@ -273,7 +273,7 @@ export default function AdminTransactions() {
           <Box flex="1" minW="210px" bg="white" p={5} borderRadius="2xl" border="1px solid #E2E8F0">
             <Flex justify="space-between" align="center" mb={2}>
               <Text fontSize="12px" fontWeight="700" color="#10B981">
-                SCHOOL COLLECTIONS
+                SCHOOL PAYMENT BASE
               </Text>
               <Flex w="32px" h="32px" borderRadius="lg" bg="#ECFDF5" color="#10B981" align="center" justify="center">
                 <Icon as={FaCheckCircle} boxSize={3.5} />
@@ -283,7 +283,7 @@ export default function AdminTransactions() {
               ₦{(summary?.totalSchoolCollections || 0).toLocaleString()}
             </Text>
             <Text fontSize="11px" color="#059669" mt={1}>
-              Credited to invoices (net to school)
+              Confirmed school fees and report tokens before deductions, not bank payouts
             </Text>
           </Box>
 

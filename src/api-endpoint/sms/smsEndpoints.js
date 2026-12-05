@@ -216,12 +216,7 @@ export const batchGenerateInvoicesApi = async (billingPayload) => {
   return data;
 };
 
-// ₦500 Result Checker Paywall
-export const payResultCheckerTokenApi = async (payload) => {
-  const { data } = await api.post("/fees/result-checker/pay", payload);
-  return data;
-};
-
+// Result Checker Paywall
 export const checkResultTokenStatusApi = async (studentId, params = {}) => {
   const query = new URLSearchParams(params).toString();
   const { data } = await api.get(`/fees/result-checker/status/${studentId}${query ? `?${query}` : ""}`);
