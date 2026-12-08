@@ -321,6 +321,74 @@ test("both form classes can upload any active catalog subject without matching s
   assert.equal(h.calls.writes.length, 6);
 });
 
+test("Enter advances down the same score column without calling an API", async () => {
+  const h = harness();
+  h.state.rosterLoader = () => ({ success: true, data: { roster: [
+    { studentId: "first" }, { studentId: "archived", canEditScores: false }, { studentId: "last" },
+  ] } });
+  await h.flush();
+  h.button("Score Sheet").props.onClick();
+  await h.flush();
+
+  const apiCounts = () => Object.values(h.calls).map((calls) => calls.length);
+  const before = apiCounts();
+  const sheet = () => h.find((node) => node.type === "tbody" && node.props.onKeyDown);
+  const scoreInputs = (row) => nodes(row.props.children).filter((node) => node.type === "Input");
+  const exam = (rowIndex) => scoreInputs(sheet().props.children.flat()[rowIndex]).find((input) => input.props.max === 70);
+  exam(0).props.onChange({ target: { value: "65" } });
+  await h.flush();
+
+  let focused;
+  const rows = sheet().props.children.flat().map((row) => {
+    const element = {};
+    element.inputs = scoreInputs(row).map(({ props }) => {
+      const input = { dataset: { scoreField: props["data-score-field"] }, closest: () => element,
+        disabled: props.disabled, focus: () => { focused = input; } };
+      return input;
+    });
+    element.querySelector = (selector) => element.inputs.find((input) => !input.disabled &&
+      selector === `input[data-score-field="${input.dataset.scoreField}"]:not(:disabled)`);
+    return element;
+  });
+  rows.forEach((row, index) => { row.nextElementSibling = rows[index + 1] ?? null; });
+
+  const press = (input, options = {}) => {
+    focused = input;
+    let prevented = false;
+    sheet().props.onKeyDown({ key: "Enter", target: input, nativeEvent: {},
+      preventDefault: () => { prevented = true; }, ...options });
+    return prevented;
+  };
+
+  for (const [column, field] of ["ca1", "ca2", "assignment", "exam"].entries()) {
+    const first = rows[0].inputs[column];
+    const last = rows[2].inputs[column];
+    assert.equal(first.dataset.scoreField, field);
+    assert.equal(press(first), true);
+    assert.equal(focused, last);
+    assert.equal(press(last), true);
+    assert.equal(focused, last);
+  }
+  const firstExam = rows[0].inputs[3];
+  assert.equal(press(firstExam, { key: "Tab" }), false);
+  assert.equal(focused, firstExam);
+  assert.equal(press(firstExam, { nativeEvent: { isComposing: true } }), false);
+  assert.equal(focused, firstExam);
+  assert.equal(press(firstExam, { repeat: true }), true);
+  assert.equal(focused, firstExam);
+
+  exam(2).props.onChange({ target: { value: "58" } });
+  await h.flush();
+  assert.equal(exam(0).props.value, 65);
+  assert.equal(exam(2).props.value, 58);
+  assert.deepEqual(apiCounts(), before);
+  await h.save().props.onClick();
+  assert.deepEqual(h.calls.writes, [{ ...h.calls.scores[0], scores: [
+    { studentId: "first", caScore1: 0, caScore2: 0, assignmentScore: 0, examScore: 65 },
+    { studentId: "last", caScore1: 0, caScore2: 0, assignmentScore: 0, examScore: 58 },
+  ] }]);
+});
+
 test("CBT selectors and synchronization support all catalog subjects in either form class", async () => {
   const h = harness();
   await h.flush();

@@ -254,6 +254,16 @@ export const getStudentReportCardApi = async (studentId, params = {}) => {
 };
 
 // Principal approval workflow
+export const getReportResumptionDateApi = async (params, signal) => {
+  const { data } = await api.get("/sms-results/approvals/resumption-date", { params, signal, withCredentials: true });
+  return data;
+};
+
+export const saveReportResumptionDateApi = async (payload) => {
+  const { data } = await api.put("/sms-results/approvals/resumption-date", payload, { withCredentials: true });
+  return data;
+};
+
 export const getApprovalQueueApi = async (params = {}) => {
   const query = new URLSearchParams(
     Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== "")

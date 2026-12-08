@@ -631,6 +631,24 @@ export default function ResultAndReportCardManager() {
     }));
   };
 
+  const handleScoreKeyDown = (event) => {
+    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+    const field = event.target.dataset?.scoreField;
+    if (!field) return;
+
+    event.preventDefault();
+    if (event.repeat) return;
+
+    const selector = `input[data-score-field="${field}"]:not(:disabled)`;
+    for (let row = event.target.closest("tr")?.nextElementSibling; row; row = row.nextElementSibling) {
+      const nextInput = row.querySelector(selector);
+      if (nextInput) {
+        nextInput.focus();
+        break;
+      }
+    }
+  };
+
   const calculateRowTotal = (studentId) => {
     const s = scores[studentId] || {};
     return (s.ca1 || 0) + (s.ca2 || 0) + (s.assignment || 0) + (s.exam || 0);
@@ -1265,6 +1283,11 @@ export default function ResultAndReportCardManager() {
             {/* Score Entry Spreadsheet */}
             {rosterReady && scoreLoadError && <Text role="alert" mb={3} fontSize="12px" color="#991B1B">{scoreLoadError}. Editing and saving are disabled until Refresh successfully loads this sheet. Previously loaded values are shown read-only.</Text>}
             {rosterReady && roster.some((student) => !scoreRowEditable(student)) && <Text mb={3} fontSize="12px" color="#64748B">Archived or moved students are read-only. Their existing scores remain visible and are excluded from uploads.</Text>}
+            {scoreDataReady && editableRoster.length > 0 && (
+              <Text mb={3} fontSize="12px" color="#64748B">
+                Press Enter to move down the same score column. Click Save Scores when finished.
+              </Text>
+            )}
             <Box
               bg="white"
               borderRadius="2xl"
@@ -1376,7 +1399,7 @@ export default function ResultAndReportCardManager() {
                       </th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody onKeyDown={handleScoreKeyDown}>
                     {(rosterReady && canEditSubject ? roster : []).map((student, idx) => {
                       const total = calculateRowTotal(student.studentId);
                       const { grade } = getRowGrade(total);
@@ -1441,6 +1464,7 @@ export default function ResultAndReportCardManager() {
                           <td style={{ padding: "12px 16px" }}>
                             <Input
                               type="number"
+                              data-score-field="ca1"
                               disabled={saving || syncing || !scoreDataReady || !canEditSubject || !scoreRowEditable(student)}
                               size="sm"
                               max={10}
@@ -1459,6 +1483,7 @@ export default function ResultAndReportCardManager() {
                           <td style={{ padding: "12px 16px" }}>
                             <Input
                               type="number"
+                              data-score-field="ca2"
                               disabled={saving || syncing || !scoreDataReady || !canEditSubject || !scoreRowEditable(student)}
                               size="sm"
                               max={10}
@@ -1477,6 +1502,7 @@ export default function ResultAndReportCardManager() {
                           <td style={{ padding: "12px 16px" }}>
                             <Input
                               type="number"
+                              data-score-field="assignment"
                               disabled={saving || syncing || !scoreDataReady || !canEditSubject || !scoreRowEditable(student)}
                               size="sm"
                               max={10}
@@ -1495,6 +1521,7 @@ export default function ResultAndReportCardManager() {
                           <td style={{ padding: "12px 16px" }}>
                             <Input
                               type="number"
+                              data-score-field="exam"
                               disabled={saving || syncing || !scoreDataReady || !canEditSubject || !scoreRowEditable(student)}
                               size="sm"
                               max={70}

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Box,
   Flex,
@@ -28,10 +29,13 @@ import {
   rejectReportCardApi,
   bulkApproveReportCardsApi,
   getRemarkTemplatesApi,
+  getReportResumptionDateApi,
+  saveReportResumptionDateApi,
 } from "../../api-endpoint/sms/smsEndpoints";
 import { useAuth } from "../../libs/AuthProvider";
 import { toaster } from "../../components/ui/toaster";
 import DashboardLayout from "../../constants/dashboardlayout";
+import { academicSessionOptions, defaultAcademicSession } from "./reportScope";
 
 const STATUS_STYLES = {
   approved: { bg: "#ECFDF5", color: "#065F46", label: "Approved" },
@@ -39,9 +43,98 @@ const STATUS_STYLES = {
   rejected: { bg: "#FEF2F2", color: "#991B1B", label: "Returned" },
 };
 
+function ReportResumptionSetting({ institutionId, term, session }) {
+  const [draftDate, setDraftDate] = useState(null);
+  const queryClient = useQueryClient();
+  const period = { institutionId, term, session };
+  const queryKey = ["report-resumption-date", institutionId, term, session];
+  const { data, isPending, isError, refetch } = useQuery({
+    queryKey,
+    queryFn: ({ signal }) => getReportResumptionDateApi(period, signal),
+    retry: false,
+  });
+  const { mutate: saveDate, isPending: saving } = useMutation({
+    mutationFn: (resumptionDate) => saveReportResumptionDateApi({ ...period, resumptionDate }),
+    onSuccess: async (result) => {
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      queryClient.setQueryData(queryKey, result);
+      setDraftDate(null);
+      toaster.create({
+        title: result.data.resumptionDate ? "Resumption date saved" : "Resumption date cleared",
+        type: "success",
+      });
+    },
+    onError: (error) => toaster.create({
+      title: error.response?.data?.message || "Failed to save resumption date",
+      type: "error",
+    }),
+  });
+  const savedDate = data?.data?.resumptionDate ?? "";
+  const date = draftDate ?? savedDate;
+  const disabled = isPending || isError || saving;
+  const canSave = !disabled && date && date !== savedDate;
+
+  return (
+    <Flex
+      as="form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (canSave) saveDate(date);
+      }}
+      bg="white"
+      p={5}
+      mb={5}
+      gap={3}
+      borderRadius="2xl"
+      border="1px solid #E2E8F0"
+      align="center"
+      wrap="wrap"
+    >
+      <Box flex="1 1 280px">
+        <Text as="label" htmlFor="report-resumption-date" fontSize="13px" fontWeight="800" color="#0F172A">
+          <Icon as={FaCalendarAlt} mr={2} color="#4338CA" />
+          Next Term Resumption Date
+        </Text>
+        <Text id="report-resumption-help" fontSize="12px" color="#64748B" mt={1}>
+          Applies to all {term} report cards for {session}, including already published cards.
+        </Text>
+      </Box>
+      {isError ? (
+        <Flex gap={2} align="center" wrap="wrap">
+          <Text role="alert" fontSize="12px" color="#991B1B">Could not load the saved date.</Text>
+          <Button type="button" size="sm" variant="outline" onClick={() => refetch()}>Retry</Button>
+        </Flex>
+      ) : (
+        <>
+          <Input
+            id="report-resumption-date"
+            aria-describedby="report-resumption-help"
+            type="date"
+            size="sm"
+            w={{ base: "full", sm: "auto" }}
+            borderRadius="10px"
+            value={date}
+            onChange={(event) => setDraftDate(event.target.value)}
+            disabled={disabled}
+          />
+          <Button type="submit" size="sm" colorPalette="purple" loading={saving} disabled={!canSave}>
+            Save Date
+          </Button>
+          {savedDate && (
+            <Button type="button" size="sm" variant="outline" onClick={() => saveDate(null)} disabled={disabled}>
+              Clear Date
+            </Button>
+          )}
+        </>
+      )}
+    </Flex>
+  );
+}
+
 export default function PrincipalApprovals() {
   const { user } = useAuth();
   const institution = user?.institution;
+  const institutionId = user?.institutionId || institution?.id;
 
   const [classes, setClasses] = useState([]);
   const [selectedClassId, setSelectedClassId] = useState("");
@@ -55,37 +148,17 @@ export default function PrincipalApprovals() {
   const [remarks, setRemarks] = useState({}); // { [studentId]: text }
   const [selected, setSelected] = useState([]);
   const [bulkRemark, setBulkRemark] = useState("");
-  const [nextTermResumption, setNextTermResumption] = useState("");
   const [working, setWorking] = useState(false);
 
   const currentTerm = institution?.currentTerm || "First Term";
-  const currentSession = institution?.academicSession || "2025/2026";
-
-  const [selectedTerm, setSelectedTerm] = useState(currentTerm);
-  const [selectedSession, setSelectedSession] = useState(currentSession);
-
-  // Sync state if institution details arrive asynchronously
-  useEffect(() => {
-    if (institution?.currentTerm && !selectedTerm) {
-      setSelectedTerm(institution.currentTerm);
-    }
-    if (institution?.academicSession && !selectedSession) {
-      setSelectedSession(institution.academicSession);
-    }
-  }, [institution?.currentTerm, institution?.academicSession]);
+  const currentSession = institution?.academicSession || defaultAcademicSession();
+  const [termFilter, setTermFilter] = useState("");
+  const [sessionFilter, setSessionFilter] = useState("");
+  const selectedTerm = termFilter || currentTerm;
+  const selectedSession = sessionFilter || currentSession;
 
   const availableTerms = ["First Term", "Second Term", "Third Term"];
-  const availableSessions = useMemo(() => {
-    const set = new Set();
-    if (currentSession) set.add(currentSession);
-    if (selectedSession) set.add(selectedSession);
-    const match = String(currentSession).match(/^(\d{4})\/(\d{4})$/);
-    const baseYear = match ? parseInt(match[1], 10) : new Date().getFullYear();
-    for (let y = baseYear - 4; y <= baseYear + 2; y++) {
-      set.add(`${y}/${y + 1}`);
-    }
-    return Array.from(set).sort().reverse();
-  }, [currentSession, selectedSession]);
+  const availableSessions = academicSessionOptions(currentSession, selectedSession);
 
   const isPreviousPeriod =
     selectedTerm !== currentTerm || selectedSession !== currentSession;
@@ -179,7 +252,6 @@ export default function PrincipalApprovals() {
         term: selectedTerm,
         session: selectedSession,
         principalRemark: remarks[row.studentId] || suggestTemplate(row.averageScore),
-        nextTermResumption,
       });
       if (res.success) {
         toaster.create({ title: `Approved: ${row.name}`, type: "success" });
@@ -231,7 +303,6 @@ export default function PrincipalApprovals() {
         term: selectedTerm,
         session: selectedSession,
         principalRemark: bulkRemark,
-        nextTermResumption,
       });
       if (res.success) {
         toaster.create({ title: res.message, type: "success" });
@@ -347,7 +418,7 @@ export default function PrincipalApprovals() {
             <Text fontSize="11px" fontWeight="700" color="#64748B" mb={1}>ACADEMIC SESSION</Text>
             <select
               value={selectedSession}
-              onChange={(e) => setSelectedSession(e.target.value)}
+              onChange={(e) => setSessionFilter(e.target.value)}
               style={{
                 height: "40px",
                 padding: "0 12px",
@@ -371,7 +442,7 @@ export default function PrincipalApprovals() {
             <Text fontSize="11px" fontWeight="700" color="#64748B" mb={1}>TERM</Text>
             <select
               value={selectedTerm}
-              onChange={(e) => setSelectedTerm(e.target.value)}
+              onChange={(e) => setTermFilter(e.target.value)}
               style={{
                 height: "40px",
                 padding: "0 12px",
@@ -429,19 +500,16 @@ export default function PrincipalApprovals() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </Box>
-
-          <Box flex={1} minW="220px">
-            <Text fontSize="11px" fontWeight="700" color="#64748B" mb={1}>NEXT TERM RESUMES</Text>
-            <Input
-              size="sm"
-              h="40px"
-              borderRadius="10px"
-              placeholder="e.g. January 12, 2027"
-              value={nextTermResumption}
-              onChange={(e) => setNextTermResumption(e.target.value)}
-            />
-          </Box>
         </Flex>
+
+        {institutionId && (
+          <ReportResumptionSetting
+            key={`${institutionId}:${selectedSession}:${selectedTerm}`}
+            institutionId={institutionId}
+            term={selectedTerm}
+            session={selectedSession}
+          />
+        )}
 
         {/* Bulk bar */}
         <Flex

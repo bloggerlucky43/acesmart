@@ -57,14 +57,14 @@ const find = (tree, predicate) => { const node = nodes(tree).find(predicate); as
 const tileValue = (tree, label) => text(find(tree, (node) => node.type === "Box" &&
   Array.isArray(node.props.children) && text(node.props.children[0]) === label).props.children[1]);
 const marks = { caScore1: 0, caScore2: 0, assignmentScore: 0, examScore: 0, totalScore: 0 };
-const makeCard = (results) => Object.freeze({
+const makeCard = (results, nextTermResumption = "Stored resumption") => Object.freeze({
   student: Object.freeze({ name: "Offline Student", studentCode: "OFFLINE-1" }),
   institution: Object.freeze({ name: "Offline School" }), term: "First Term", session: "2026/2027",
   results: Object.freeze(results.map(Object.freeze)),
   summary: Object.freeze({ totalSubjects: 99, totalScore: 999, averageScore: 9,
     teacherComment: "Stored teacher comment", principalRemark: "Stored principal comment",
     attendance: Object.freeze({ timesSchoolOpened: 10, timesPresent: 8, timesAbsent: 2, attendancePercentage: 80 }),
-    nextTermResumption: "Stored resumption" }),
+    nextTermResumption }),
   signature: Object.freeze({ signatureUrl: "offline:principal-signature", teacherSignatureUrl: "offline:teacher-signature",
     stampUrl: "offline:stamp", teacherName: "Stored Teacher", principalName: "Stored Principal" }),
   approval: Object.freeze({ status: "approved", approvedAt: "2026-11-24", publishedAt: "2026-11-25" }),
@@ -103,6 +103,11 @@ for (const showDetailedCa of [true, false]) {
     assert.equal(card.approval.approvedAt, "2026-11-24");
   });
 }
+
+test("report sheet omits the resumption line when the school has not supplied a date", () => {
+  const tree = StudentReportCardSheet({ reportCard: makeCard([], null) });
+  assert.doesNotMatch(text(tree), /Next Academic Term Resumes/);
+});
 
 test("all-zero rows produce an honest empty display and zero visible summary without deleting input", () => {
   const card = makeCard([{ subject: "Biology", ...marks, totalScore: "0.00" }]);
